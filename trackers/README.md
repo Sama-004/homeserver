@@ -7,10 +7,10 @@ fully self-contained (its own script, config, Dockerfile, README); the root
 
 | Tracker | Watches | Docs |
 |---|---|---|
-| [`chicken-breast/`](chicken-breast/) 🐔 | Blinkit stock for frozen chicken breast at my dark store | [README](chicken-breast/README.md) |
+| [`chicken-breast/`](chicken-breast/) 🐔 | Blinkit stock for frozen chicken breast at my dark store. **Paused** (`profiles: [paused]` in compose) | [README](chicken-breast/README.md) |
 | [`nimas/`](nimas/) 🏔️ | Seat availability for the NIMAS Basic Mountaineering Course (BMC-64) | [README](nimas/README.md) |
 | [`iism/`](iism/) 🎿 | IISM Gulmarg site for the snow-skiing course schedule + booking date (with exact-time booking reminders) | [README](iism/README.md) |
-| [`iism-booker/`](iism-booker/) 🎟️ | Every 15 s: seats in every allowed IISM batch (Gulmarg Basic, Kargil Basic, Snowboarding). Books the first open seat itself with headless Chromium + the autofill userscript, then pushes a screenshot | [README](iism-booker/README.md) |
+| [`iism-booker/`](iism-booker/) 🎟️ | Every 15 s: seats in every allowed IISM batch (Gulmarg Basic, Kargil Basic, Snowboarding). Books the first open seat itself with headless Chromium + the autofill userscript, then pushes a screenshot. **Paused** (`profiles: [paused]` in compose) | [README](iism-booker/README.md) |
 | [`abvimas/`](abvimas/) ⛷️ | ABVIMAS Manali: snow-skiing booking notices (with exact-time booking reminders), the booking going live, and Basic Skiing seats | [README](abvimas/README.md) |
 | [`amul/`](amul/) 🥛 | Amul whey protein + protein lassi/buttermilk stock at pincode 700032 | [README](amul/README.md) |
 | [`amazon/`](amazon/) 📚 | Amazon.in stock for the Kobo Clara BW eReader (a product list, via Kobo's brand store page). **Paused** (`profiles: [paused]` in compose) | [README](amazon/README.md) |
@@ -111,7 +111,9 @@ To turn it on:
    (timeout = the tracker's `watch.intervalMinutes`, grace 2 h) and prints a table. It also
    pings each new check once: a never-pinged check stays "new" and never alerts, so without
    that a tracker that is already failing would never be reported. It is safe to re-run,
-   for example after changing an interval or adding a tracker.
+   for example after changing an interval or adding a tracker. It pauses the check of every
+   service in the `paused` compose profile, so a paused tracker doesn't alert as down. A
+   tracker that runs again resumes its check with its first ping.
 4. `docker compose up -d --force-recreate` so the containers pick up `HC_PING_KEY`.
    Remove `HC_API_KEY` from `.env` afterwards if you like; only the setup script uses it.
 

@@ -18,9 +18,12 @@ x-tracker: &tracker
     STATE_PATH: /app/data/state.json
     TZ: Asia/Kolkata # daily heartbeat hours and parsed booking times are IST
 
+# Paused services: `docker compose up` (and so every deploy) skips a service whose profile
+# isn't enabled, and the deploy removes its container. Delete the profiles line to run it again.
 services:
   chicken-tracker:
     <<: *tracker
+    profiles: [paused] # no shortage to watch (Dec 2026)
     build: ./chicken-breast
     container_name: chicken-breast-tracker
     volumes:
@@ -71,6 +74,7 @@ services:
   # Chromium for booking. data/ holds the user's autofill.user.js (copied by hand, never
   # committed); IISM_MOBILE comes from .env.
   iism-booker:
+    profiles: [paused] # no IISM booking to make (Dec 2026)
     build: ./iism-booker
     container_name: iism-booker
     restart: unless-stopped
@@ -98,8 +102,6 @@ services:
       <<: *tracker-env
       HC_SLUG: amul-notifier
 
-  # Paused: `docker compose up` (and so every deploy) skips a service whose profile isn't
-  # enabled. Delete the profiles line to run it again.
   amazon-notifier:
     <<: *tracker
     profiles: [paused]

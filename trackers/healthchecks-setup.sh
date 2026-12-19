@@ -2,6 +2,8 @@
 # Creates or updates one healthchecks.io check per docker-compose.yml service that sets
 # HC_SLUG: timeout = that tracker's watch.intervalMinutes, grace = GRACE_S, alerts to every
 # integration in the project. Safe to re-run: it upserts by slug.
+# A service in the "paused" compose profile gets its check paused instead, so a stopped
+# tracker doesn't alert as down. Its first ping after it runs again resumes the check.
 # A check that has never been pinged stays "new" and never alerts, so this pings each new
 # check once: a tracker that is already failing then gets reported after timeout + grace.
 # Run on the server from anywhere: it reads HC_API_KEY (a read-write API key from the
@@ -47,4 +49,18 @@ while IFS=$'\t' read -r slug config; do
   fi
   printf '%-18s %7ss %5ss  %s\n' "$slug" "$timeout" "$GRACE_S" "$status"
 done <<<"$services"
+
+paused=$(docker compose --profile paused config --format json | jq -r '
+  .services[] | select(.profiles // [] | index("paused")) | .environment.HC_SLUG // empty')
+for slug in $paused; do
+  url=$(curl -fsS --max-time 20 -H @<(printf 'X-Api-Key: %s\n' "$key") "$API?slug=$slug" | jq -r '.checks[0].pause_url // empty') || url=
+  if [ -z "$url" ]; then
+    status="no check"
+  elif curl -fsS -o /dev/null --max-time 20 -X POST -H @<(printf 'X-Api-Key: %s\n' "$key") "$url"; then
+    status=paused
+  else
+    status="pause failed"; failed=1
+  fi
+  printf '%-18s %8s %6s  %s\n' "$slug" - - "$status"
+done
 exit "$failed"

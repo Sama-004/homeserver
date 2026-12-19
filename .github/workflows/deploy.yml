@@ -55,6 +55,9 @@ jobs:
             cd trackers
             mkdir -p chicken-breast/data nimas/data iism/data amul/data amazon/data uniqlo/data abvimas/data iism-booker/data
             docker compose up -d --build --force-recreate   # cached build; recreate so mounted run-loop.sh / config.json changes apply
+            # `up` skips a paused service but leaves its old container running
+            paused=$(docker compose --profile paused config --format json | jq -r '.services | to_entries[] | select(.value.profiles // [] | index("paused")) | .key')
+            if [ -n "$paused" ]; then docker compose --profile paused rm -sf $paused; fi
             docker image prune -f
             docker compose ps
           EOF
