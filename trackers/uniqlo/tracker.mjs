@@ -67,8 +67,10 @@ const BODY_LIMIT = 4000;
 // Every sale listing gets one stock call per check (~130). A few at a time keeps a check under
 // a minute without hammering the API.
 const STOCK_CONCURRENCY = 4;
-// A sale that started longer ago than this is a restock, not a fresh markdown; the push says so.
-const OLD_SALE_S = 2 * 86_400;
+// A sale that started longer ago than this is old: a colour of it coming back in your size is a
+// restock and doesn't push. Uniqlo India starts sales at 02:00 IST and the 02:01 check
+// sees them, so this only has to cover sizes that turn up in the first days.
+const FRESH_SALE_S = 2 * 86_400;
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -381,13 +383,16 @@ const entry = (kind, l, c, from = c.price) => ({
   key: dealKey(l.id, l.group, c.code, c.price),
 });
 
-// One entry per (listing, colour) buyable in a wanted size, for a listing that is on sale or
-// dropped in price this check. `from` is the colour's base price on sale, or the old price for
+// One entry per (listing, colour) buyable in a wanted size, for a listing that dropped in price
+// this check or whose sale started under FRESH_SALE_S ago. A sale with no start date only counts
+// on the check its price drops. `from` is the colour's base price on sale, or the old price for
 // a drop off-sale.
 function dealEntries(listings, events, buyable) {
   const dropFrom = new Map(events.filter((e) => e.kind === 'drop').map((e) => [e.l.key, e.old]));
+  const nowS = Date.now() / 1000;
+  const freshSale = (l) => l.promo !== null && l.saleStart !== null && nowS - l.saleStart <= FRESH_SALE_S;
   return listings
-    .filter((l) => l.promo !== null || dropFrom.has(l.key))
+    .filter((l) => dropFrom.has(l.key) || freshSale(l))
     .flatMap((l) => (buyable.get(l.key) ?? []).map((c) => entry('deal', l, c, l.promo !== null ? c.base : dropFrom.get(l.key))));
 }
 
@@ -435,7 +440,7 @@ const name = (l) => `${l.name}${l.colour ? ` (${l.colour})` : ''}`;
 const day = (unixS) => new Date(unixS * 1000).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const priceText = (e) => (e.from !== e.c.price ? `${rupees(e.from)} → ${rupees(e.c.price)} (${e.pct}%)` : rupees(e.c.price));
 const saleSince = (l) =>
-  l.promo !== null && l.saleStart && Date.now() / 1000 - l.saleStart > OLD_SALE_S ? ` · on sale since ${day(l.saleStart)}` : '';
+  l.promo !== null && l.saleStart && Date.now() / 1000 - l.saleStart > FRESH_SALE_S ? ` · on sale since ${day(l.saleStart)}` : '';
 const dealLine = (e) => `${e.l.name} (${e.c.name}) ${priceText(e)} · ${e.c.sizes.join(' ')}${saleSince(e.l)}`;
 
 // Strongest first: the first kind present sets the title and priority. `sale` is only the

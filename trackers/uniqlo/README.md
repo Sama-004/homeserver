@@ -107,7 +107,7 @@ your sizes is keyed by `(productId, priceGroup, colour, price)`, and a key is pu
 
 | signal | priority | when |
 |---|---|---|
-| 📉 **Deal** | urgent | a deal key never pushed before. `Washable Milano Ribbed Knitted T-Shirt (dark brown) ₹2,490 → ₹1,490 (-40%) · S M L`: the colour's base price (or the old price, for a drop off-sale), its price, and your sizes in stock. A sale that started over 2 days ago adds `· on sale since Tue 6 Oct`, so a restock of an old sale doesn't read as a fresh markdown. This covers a fresh markdown and a sale colour coming back in your size. A further price cut is a new key and pushes again |
+| 📉 **Deal** | urgent | a deal key never pushed before. `Washable Milano Ribbed Knitted T-Shirt (dark brown) ₹2,490 → ₹1,490 (-40%) · S M L`: the colour's base price (or the old price, for a drop off-sale), its price, and your sizes in stock. Only **recent** offers count: a price that dropped this check, or a sale that started under 2 days ago (`FRESH_SALE_S`), so a sale colour coming back in your size pushes in a sale's first days and not after. A further price cut on an old sale is a fresh drop: it pushes and adds `· on sale since Tue 6 Oct` |
 | 🆕 **New product** | high | a product ID never seen in any price group, in stock in one of your sizes. `🆕 Name (colour) ₹price · M L`. A new product with none of your sizes in stock is stored and never pushed |
 | 🏷️ **Sale summary** | default | once, on the baseline check (below) |
 | 👕 **Daily check-in** | min | once a day at `notify.dailyHour` (9, local time): listings tracked, how many on sale and how many of those are in stock in your sizes, and the last 24 h's deals pushed, drops, rises and new listings. This is the **heartbeat**: if it stops arriving, the tracker is dead |
