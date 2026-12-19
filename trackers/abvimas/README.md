@@ -50,7 +50,7 @@ good snapshot, so a broken response never looks like "everything changed".
 | ⚠️ **Seats running out** | high | a Basic Skiing slot drops below `notify.lowSeats` (once per slot) |
 | 📌 **New notice** | default | any other new notice |
 | **Slot full / chart changed** | default | a Basic Skiing slot hits 0; the course page's batch list changes |
-| 🏔️ **Daily check-in** | min | once a day at `notify.dailyHour`: open slots, sessions, latest skiing notice, pending reminders. The **heartbeat** |
+| 🏔️ **Daily check-in** | min | **off** (`notify.dailyHour: -1`). When on: once a day at `notify.dailyHour`, open slots, sessions, latest skiing notice, pending reminders. The [healthchecks.io watchdog](../README.md#watchdog-healthchecksio) is the heartbeat |
 | ⚠️ **Failing** | default | a part has failed for `failureAlertHours` |
 
 One check sends **one** combined push, titled by its strongest signal. The first ever run

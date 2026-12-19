@@ -48,7 +48,7 @@ response. Only if *every* page fails is the whole cycle given up (after one retr
 | 🔔 **Scheduled** | high | fixed local times from `notify.scheduled`, each sent once on the minute, even if the site is down. Set for 12 Nov 2026, hourly 11:00–21:00: unpaid applications from the 10:00 opening free their seats, and seat counts only show inside the OTP-gated admission portal |
 | 👀 **Hint** | default | **hidden** ski content changed, e.g. someone edits the commented-out snow-skiing table to 2026-27 dates before publishing it |
 | 🆕 **Site updated** | low | any other newly visible line (ticker items, course rows) |
-| 🏔️ **Daily check-in** | min | once a day at `notify.dailyHour`: is a snow-skiing schedule up yet, the current banner, any pending reminders. This is the **heartbeat**: if it stops arriving, the tracker is dead |
+| 🏔️ **Daily check-in** | min | **off** (`notify.dailyHour: -1`). When on: once a day at `notify.dailyHour`, is a snow-skiing schedule up yet, the current banner, any pending reminders. The [healthchecks.io watchdog](../README.md#watchdog-healthchecksio) is the heartbeat |
 | ⚠️ **Failing** | default | a page (or the whole check) has failed for `failureAlertHours`. One push per page, reset when it works again |
 
 One cycle sends **one** combined push, titled by its strongest signal. Pushes have
@@ -94,7 +94,7 @@ Each check is a fresh `node tracker.mjs --once`; compose runs it through
 | `site.timeoutMs` | per-request timeout |
 | `match.skiPattern` | regex (case-insensitive): a line matching this is ski news. It deliberately does **not** match "Institute of Skiing & Mountaineering" |
 | `match.ignorePattern` | blanked out before matching (default: water skiing) |
-| `notify.dailyHour` | hour (local) for the daily check-in / heartbeat. `-1` disables |
+| `notify.dailyHour` | hour (local) for the daily check-in. `-1` disables |
 | `notify.reminderMinutesBefore` | booking reminder offsets, default `[60, 10, 0]` |
 | `notify.failureAlertHours` | warn once per page after this many hours of failures |
 | `notify.scheduled` | fixed-time pushes: `{date, times[], title, message, tags?, priority?}`. A failed push retries a minute later; one more than 20 min late is skipped |

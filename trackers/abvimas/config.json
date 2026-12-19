@@ -17,13 +17,13 @@
     "targetPattern": "basic.*ski"
   },
 
-  "//notify": "Your ntfy topic is SECRET (it is the only password on free ntfy.sh) -> set NTFY_TOPIC in the .env file, NOT here. reminderMinutesBefore: when a notice says when booking opens, urgent pushes this many minutes before (0 = 'open now'). lowSeats: one high-priority push when your course's seats drop below this.",
+  "//notify": "Your ntfy topic is SECRET (it is the only password on free ntfy.sh) -> set NTFY_TOPIC in the .env file, NOT here. reminderMinutesBefore: when a notice says when booking opens, urgent pushes this many minutes before (0 = 'open now'). lowSeats: one high-priority push when your course's seats drop below this. dailyHour: the daily check-in's hour, -1 disables it (it repeated the latest skiing notice however old; healthchecks.io is the heartbeat).",
   "notify": {
     "type": "ntfy",
     "server": "https://ntfy.sh",
     "topic": "",
     "priority": "high",
-    "dailyHour": 9,
+    "dailyHour": -1,
     "reminderMinutesBefore": [180, 60, 10, 0],
     "lowSeats": 10,
     "failureAlertHours": 6
