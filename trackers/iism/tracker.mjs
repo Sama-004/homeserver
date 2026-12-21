@@ -445,9 +445,10 @@ async function runOnce(cfg) {
   await trackFailures(cfg, state, result.failed);
   const partial = Object.keys(result.failed).length > 0;
   if (partial) {
-    // A missing page's banner / hidden lines would look "removed" — keep the old ones.
+    // A missing page's banner / hidden lines would look "removed" — keep the old ones. The
+    // banner joins every page's, so one missing page changes it even when the rest have one.
     log(`partial check, failed: ${JSON.stringify(result.failed)}`);
-    result.announcement ??= state.announcement;
+    if (state.pages) result.announcement = state.announcement;
     result.hiddenSki = state.hiddenSki;
   }
 
