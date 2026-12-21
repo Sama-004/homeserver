@@ -383,16 +383,13 @@ const entry = (kind, l, c, from = c.price) => ({
   key: dealKey(l.id, l.group, c.code, c.price),
 });
 
-// One entry per (listing, colour) buyable in a wanted size, for a listing that dropped in price
-// this check or whose sale started under FRESH_SALE_S ago. A sale with no start date only counts
-// on the check its price drops. `from` is the colour's base price on sale, or the old price for
+// One entry per (listing, colour) buyable in a wanted size, for a listing that is on sale or
+// dropped in price this check. `from` is the colour's base price on sale, or the old price for
 // a drop off-sale.
 function dealEntries(listings, events, buyable) {
   const dropFrom = new Map(events.filter((e) => e.kind === 'drop').map((e) => [e.l.key, e.old]));
-  const nowS = Date.now() / 1000;
-  const freshSale = (l) => l.promo !== null && l.saleStart !== null && nowS - l.saleStart <= FRESH_SALE_S;
   return listings
-    .filter((l) => dropFrom.has(l.key) || freshSale(l))
+    .filter((l) => l.promo !== null || dropFrom.has(l.key))
     .flatMap((l) => (buyable.get(l.key) ?? []).map((c) => entry('deal', l, c, l.promo !== null ? c.base : dropFrom.get(l.key))));
 }
 
@@ -663,7 +660,11 @@ async function runOnce(cfg, db, acceptShrink) {
     const alerted = new Set(
       db.prepare('SELECT * FROM deal_alerts').all().map((r) => dealKey(r.product_id, r.price_group, r.color_code, r.price))
     );
-    record = deals.filter((e) => !alerted.has(e.key));
+    // Only recent offers push: a price that dropped this check, or a sale that started under
+    // FRESH_SALE_S ago. A sale with no start date only counts on the check its price drops.
+    const dropped = new Set(events.filter((e) => e.kind === 'drop').map((e) => e.l.key));
+    const recent = (l) => dropped.has(l.key) || (l.saleStart !== null && now / 1000 - l.saleStart <= FRESH_SALE_S);
+    record = deals.filter((e) => !alerted.has(e.key) && recent(e.l));
     const fresh = events
       .filter((e) => e.kind === 'new' && e.l.promo === null)
       .flatMap((e) => (buyable.get(e.l.key) ?? []).map((c) => entry('new', e.l, c)));

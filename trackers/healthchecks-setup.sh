@@ -53,8 +53,9 @@ done <<<"$services"
 paused=$(docker compose --profile paused config --format json | jq -r '
   .services[] | select(.profiles // [] | index("paused")) | .environment.HC_SLUG // empty')
 for slug in $paused; do
-  url=$(curl -fsS --max-time 20 -H @<(printf 'X-Api-Key: %s\n' "$key") "$API?slug=$slug" | jq -r '.checks[0].pause_url // empty') || url=
-  if [ -z "$url" ]; then
+  if ! found=$(curl -fsS --max-time 20 -H @<(printf 'X-Api-Key: %s\n' "$key") "$API?slug=$slug"); then
+    status="lookup failed"; failed=1
+  elif ! url=$(jq -er '.checks[0].pause_url // empty' <<<"$found"); then
     status="no check"
   elif curl -fsS -o /dev/null --max-time 20 -X POST -H @<(printf 'X-Api-Key: %s\n' "$key") "$url"; then
     status=paused
