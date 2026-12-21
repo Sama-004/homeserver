@@ -660,10 +660,11 @@ async function runOnce(cfg, db, acceptShrink) {
     const alerted = new Set(
       db.prepare('SELECT * FROM deal_alerts').all().map((r) => dealKey(r.product_id, r.price_group, r.color_code, r.price))
     );
-    // Only recent offers push: a price that dropped this check, or a sale that started under
-    // FRESH_SALE_S ago. A sale with no start date only counts on the check its price drops.
-    const dropped = new Set(events.filter((e) => e.kind === 'drop').map((e) => e.l.key));
-    const recent = (l) => dropped.has(l.key) || (l.saleStart !== null && now / 1000 - l.saleStart <= FRESH_SALE_S);
+    // Only recent offers push: a price that dropped this check, a product new this check, or a
+    // sale that started under FRESH_SALE_S ago. A sale with no start date only counts on the
+    // check its price drops.
+    const justNow = new Set(events.filter((e) => e.kind === 'drop' || e.kind === 'new').map((e) => e.l.key));
+    const recent = (l) => justNow.has(l.key) || (l.saleStart !== null && now / 1000 - l.saleStart <= FRESH_SALE_S);
     record = deals.filter((e) => !alerted.has(e.key) && recent(e.l));
     const fresh = events
       .filter((e) => e.kind === 'new' && e.l.promo === null)
