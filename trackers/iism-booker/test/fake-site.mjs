@@ -10,7 +10,7 @@
 //      REJECT_SAY (the message a rejected submit gets), HANG_N (accept the first n submits but
 //      never answer them), SUBMIT_HTTP (answer the first submit with this error status),
 //      OUTAGE_S (after the first submit, answer everything with 503 for this many seconds),
-//      CLOSED_S (from the first postback on, redirect to a "closed" page for this many seconds),
+//      CLOSED_S (from the first postback on, or once CLOSED_AFTER submits came in, redirect to a "closed" page for this many seconds),
 //      ERR_RATE (0..1: share of POSTs answered with an IIS 503 page), PUSH_LOG, SUBMIT_LOG.
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, appendFileSync } from 'node:fs';
@@ -88,8 +88,8 @@ createServer(async (req, res) => {
     // the booker's seat checks use the dummy number; only the booking tabs see the outage
     if (Date.now() < outageUntil && url.searchParams.get('mobile') !== '123456789') return errorPage(res, 503, 'Service Unavailable');
     if (env.CLOSED_S && url.searchParams.get('mobile') !== '123456789') {
-      if (req.method === 'POST') closedUntil ??= Date.now() + Number(env.CLOSED_S) * 1000;
-      if (Date.now() < closedUntil) {
+      if (env.CLOSED_AFTER ? submits >= Number(env.CLOSED_AFTER) : req.method === 'POST') closedUntil ??= Date.now() + Number(env.CLOSED_S) * 1000;
+      if (closedUntil && Date.now() < closedUntil) {
         res.writeHead(302, { location: '/Closed.aspx' });
         return res.end();
       }

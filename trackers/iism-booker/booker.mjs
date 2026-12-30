@@ -251,7 +251,6 @@ async function startAttempt(hit) {
         if (gap > 0) await sleep(gap);
         if (booked || a.closed || a.closing) return route.abort().catch(() => {});
         lastSubmitAt = Date.now();
-        a.sent = true;
         // Send the Submit ourselves (no redirect following) and judge the raw answer before any
         // other tab may submit; then hand the answer to the page as if nothing happened.
         let resp, body;
@@ -326,12 +325,11 @@ async function judge(a) {
       log(`${a.key}: submit #${tried}${st.last ? ` (last answer: ${JSON.parse(st.last)})` : ''}`);
     }
     const done = st.done && JSON.parse(st.done);
-    // Neither the form nor an error page. After a Submit the site moved on (a payment gateway can
-    // come faster than this 1 s poll); before any Submit it is no booking (a "closed" page).
+    // Neither the form nor an error page, and no Submit was accepted (that is judged above, on the
+    // raw answer): a "closed" or maintenance page, not a booking.
     const elsewhere = !st.onForm && /^http/.test(url) && !ERROR_PAGE.test(`${st.title} ${st.text}`) && !/admission_form\.aspx$/i.test(new URL(url).pathname);
-    if (elsewhere && a.sent) return finish(a, `the site moved on to ${url}`, url, st.text);
     if (elsewhere) {
-      log(`${a.key}: sent to ${url} before any submit, loading the form again`);
+      log(`${a.key}: sent to ${url} without an accepted submit, loading the form again`);
       await sleep(5000);
       await a.page.goto(`${FORM}?mobile=${MOBILE}`, { timeout: 120_000 }).catch(() => {});
       return;

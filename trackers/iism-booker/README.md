@@ -36,8 +36,8 @@ Chrome's own network-error page, where no userscript runs.
 3. It hands the answer to the page.
 
 Only these raw answers count. If the userscript decides by itself that it is done, the booker
-puts it back to work. A page the site redirects to before any Submit (a "closed" page) is not
-a booking either.
+puts it back to work. A page the site redirects to by itself (a "closed" page) is not a
+booking either.
 
 On "accepted" or "unknown", every waiting Submit is cancelled. Submits are at least 3 s apart, and a tab
 closes once its batch shows 0 seats for 3 checks in a row.
@@ -118,7 +118,8 @@ Scenarios checked this way:
 - a submit the site takes but never answers, or answers with a 504: one submit, then it stops
   and pushes, and stays stopped after a restart;
 - a 503 on submit and an outage longer than the userscript's own time limit: booked once after it;
-- redirected to a "closed" page before any submit: not a booking, and booked once it reopens.
+- redirected to a "closed" page, before any submit or after a refused one: not a booking, and
+  booked once it reopens.
 
 **Not testable without really applying:** what the real site does after an accepted submit
 (a payment page or an SMS link). The screenshot push is how you'll see it.
