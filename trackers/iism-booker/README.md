@@ -11,7 +11,7 @@ came back later the same week without any announcement. They went within hours.
 **Seat checks, every 15 s, with a dummy mobile number.** The admission form keeps all its
 state in the page (no cookies, no session). So after one course → level walk, the saved page
 can ask for every batch's *Available Seats* at once, as parallel postbacks. A full check of
-Gulmarg Basic, Kargil Basic and Snowboarding (about 14 batches) is **one round trip, about
+every Basic, Intermediate and Snowboarding batch (about 20) is **one round trip, about
 1.5 s**. The walk is redone every 5 minutes (it picks up a course that gets listed, like
 Kargil) and after any failed request.
 
@@ -47,7 +47,7 @@ with the screenshot and the page text) and keeps the accepted tab open. Delete
 | IISM seat open: booking now | high |
 | IISM seat open (booker not armed): no `IISM_MOBILE` or userscript | urgent |
 | checks failing for an hour | default |
-| daily check-in at 9: armed/booked, checks OK, seats now | min |
+| daily check-in at 9, only when a batch has seats: armed/booked, checks OK, seats now | min |
 | started | low |
 
 ## Setup (on the server)
@@ -70,7 +70,7 @@ The userscript is read on every booking, so replacing it takes effect without a 
 
 | key | meaning |
 |---|---|
-| `targets` | course + level regexes to book, in priority order; every batch of each |
+| `targets` | course + level regexes to book, in priority order; every batch of each. Now Basic, then Intermediate (Gulmarg and Kargil), then Gulmarg Snowboarding. Tabs open in this order, but the first application the site accepts wins, whichever level it is. **Basic completed? Delete the two Basic lines** |
 | `state` | your state's exact option text (seat quotas can depend on it) |
 | `watch.everySeconds` | seconds between checks (`backoffSeconds` while the site fails) |
 | `watch.rebuildMinutes` | how often to redo the course → level walk |

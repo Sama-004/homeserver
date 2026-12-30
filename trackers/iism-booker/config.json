@@ -5,10 +5,12 @@
     "dummyMobile": "123456789"
   },
 
-  "//targets": "Course + level pairs to book (regexes on the option text), in priority order. Every batch of each is watched and booked.",
+  "//targets": "Course + level pairs to book (regexes on the option text), in priority order. Every batch of each is watched and booked, and the first accepted application ends it. Basic comes first until the Basic course is completed; then delete the two Basic lines to go for Intermediate only.",
   "targets": [
     { "name": "Gulmarg Basic", "course": "snow ?ski.*gulmarg", "level": "^basic" },
     { "name": "Kargil Basic", "course": "snow ?ski.*kargil", "level": "^basic" },
+    { "name": "Gulmarg Intermediate", "course": "snow ?ski.*gulmarg", "level": "^intermediate" },
+    { "name": "Kargil Intermediate", "course": "snow ?ski.*kargil", "level": "^intermediate" },
     { "name": "Gulmarg Snowboarding", "course": "snow ?ski.*gulmarg", "level": "snow ?board" }
   ],
   "state": "WEST BENGAL",

@@ -366,18 +366,20 @@ async function daily(results) {
   const today = now.toLocaleDateString('en-CA');
   if (now.getHours() < cfg.notify.dailyHour || stats.day === today) return;
   stats.day = today;
+  const checks = `${stats.ok}/${stats.checks}`;
+  stats.checks = stats.ok = 0;
   const open = (results || []).filter((r) => r.seats > 0);
+  if (!open.length) return; // no seats: nothing to tell
   await pushSafe({
     title: '🏔️ IISM booker check-in',
     message:
       `${booked ? `BOOKED: ${booked.target} ${booked.batch} (${booked.at}). Not booking any more.` : 'Armed: books the first seat that shows.'}\n` +
-      `Checks since yesterday: ${stats.ok}/${stats.checks} OK, every ${cfg.watch.everySeconds}s.\n` +
+      `Checks since yesterday: ${checks} OK, every ${cfg.watch.everySeconds}s.\n` +
       `Watching: ${(saved || []).map((s) => `${TARGETS[s.ti].name} (${s.batches.length})`).join(', ') || '(nothing listed)'}\n` +
-      (open.length ? `Seats now: ${open.map((r) => `${r.target} ${r.batch.text} = ${r.seats}`).join('; ')}` : 'All batches at 0 seats.'),
+      `Seats now: ${open.map((r) => `${r.target} ${r.batch.text} = ${r.seats}`).join('; ')}`,
     priority: 'min',
     tags: 'mountain_snow',
   });
-  stats.checks = stats.ok = 0;
 }
 
 async function loop() {
