@@ -52,7 +52,7 @@ One check sends at most **one** combined stock push.
 | signal | priority | when |
 |---|---|---|
 | 🥛 **In stock** | urgent | a watched product goes from sold out to available. Lists every watched product in stock with price, inventory and product link (new ones marked 🆕). Tapping opens the first new one. Also fires on the very first run if something is already in stock |
-| 🥛 **Still in stock** | high | while any watched product stays available, a reminder at most every `notify.remindEveryMinutes` (30) |
+| 🥛 **Still in stock** | high | while any watched product stays available, a reminder at most every `notify.remindEveryMinutes` (60) |
 | 🥛 **Daily check-in** | min | once a day at `notify.dailyHour` (9, local time): the watched products in stock, plus a ⚠️ line for any match pattern that hits no product. Nothing in stock sends nothing: the [healthchecks.io watchdog](../README.md#watchdog-healthchecksio) is the heartbeat |
 | ⚠️ **Failing** | default | checks have failed for `notify.failureAlertHours` (6). One push, reset on the next good check |
 
@@ -105,7 +105,7 @@ docker compose logs -f amul-notifier
 | `site.timeoutMs` | per-request timeout |
 | `location.pincode` | the delivery pincode whose stock is checked (`700032`) |
 | `products.match` | case-insensitive substrings of the product name. A product is watched if any matches |
-| `notify.remindEveryMinutes` | rate limit for "still in stock" reminders (default 30) |
+| `notify.remindEveryMinutes` | rate limit for "still in stock" reminders (60 here; 30 if unset) |
 | `notify.dailyHour` | hour (local) for the daily check-in / heartbeat. `-1` disables |
 | `notify.failureAlertHours` | warn once after this many hours of failed checks (default 6) |
 | `watch.intervalMinutes` / `watch.jitterSeconds` | check cadence (default every 5 min, ±60 s) |
