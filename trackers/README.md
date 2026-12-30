@@ -13,7 +13,7 @@ fully self-contained (its own script, config, Dockerfile, README); the root
 | [`iism-booker/`](iism-booker/) 🎟️ | Every 15 s: seats in every allowed IISM batch (Basic and Intermediate at Gulmarg and Kargil, Gulmarg Snowboarding). Books the first open seat itself with headless Chromium + the autofill userscript, then pushes a screenshot. **Paused** (`profiles: [paused]` in compose) | [README](iism-booker/README.md) |
 | [`abvimas/`](abvimas/) ⛷️ | ABVIMAS Manali: snow-skiing booking notices (with exact-time booking reminders), the booking going live, and Basic Skiing seats | [README](abvimas/README.md) |
 | [`jim/`](jim/) 🎿 | JIM & WS Pahalgam: Basic / Intermediate Skiing registration opening, the 2027-28 batches (dates, fees, Available / Full) and announcements, plus an autofill script for the sign-up form | [README](jim/README.md) |
-| [`amul/`](amul/) 🥛 | Amul whey protein + protein lassi/buttermilk stock at pincode 700032 | [README](amul/README.md) |
+| [`amul/`](amul/) 🥛 | Amul whey protein stock at pincode 700032 | [README](amul/README.md) |
 | [`amazon/`](amazon/) 📚 | Amazon.in stock for the Kobo Clara BW eReader (a product list, via Kobo's brand store page). **Paused** (`profiles: [paused]` in compose) | [README](amazon/README.md) |
 | [`uniqlo/`](uniqlo/) 👕 | Uniqlo India men's section: sales and price drops in stock in S/M/L (urgent), new products in stock in S/M/L, every price kept in SQLite | [README](uniqlo/README.md) |
 

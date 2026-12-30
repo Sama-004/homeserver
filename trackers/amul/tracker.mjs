@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Amul protein stock watcher -> ntfy push when whey protein / high-protein drinks come back
-// in stock on shop.amul.com for one pincode.
+// Amul protein stock watcher -> ntfy push when whey protein comes back in stock on
+// shop.amul.com for one pincode.
 // Usage:
 //   node tracker.mjs [--once]        run a single check, write the next-run file, exit
 //   node tracker.mjs --test-notify   send a test ntfy push and exit

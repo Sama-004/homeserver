@@ -1,15 +1,12 @@
 # 🥛 Amul Protein Stock Notifier
 
 Watches [shop.amul.com](https://shop.amul.com/en/browse/protein) and sends an **ntfy push**
-when Amul whey protein or the high-protein lassi / buttermilk comes back in stock at pincode
-**700032**. Built because these sell out within the hour of a restock.
+when Amul whey protein comes back in stock at pincode **700032**. Built because it sells out
+within the hour of a restock.
 
-Watched by default (9 products):
-
-- **Whey protein**, all six SKUs: plain and chocolate, 30 and 60 sachets, and both 10-sachet gift packs.
-- **High Protein Plain Lassi**, 200 mL × 30.
-- **High Protein Rose Lassi**, 200 mL × 30.
-- **High Protein Buttermilk**, 200 mL × 30.
+Watched: all six whey protein SKUs (plain and chocolate, 30 and 60 sachets, and both 10-sachet
+gift packs). Lassi, buttermilk and the other protein products are ignored; to watch one, add
+part of its name to `products.match`.
 
 Part of the [trackers monorepo](../README.md): the `docker compose` commands below run from
 `trackers/`, and the shared `.env` lives there too.

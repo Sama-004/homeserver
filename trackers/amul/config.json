@@ -15,7 +15,7 @@
 
   "//products": "A product is watched if its name contains any of these (case-insensitive). 'whey protein' covers all six whey SKUs (plain + chocolate, 30/60 sachets, both gift packs). A pattern that matches nothing is logged and shown in the daily check-in; it never alerts.",
   "products": {
-    "match": ["whey protein", "high protein plain lassi", "high protein rose lassi", "high protein buttermilk"]
+    "match": ["whey protein"]
   },
 
   "//notify": "Your ntfy topic is SECRET (it is the only password on free ntfy.sh) -> set NTFY_TOPIC in the .env file, NOT here. Optionally override the server with NTFY_SERVER.",
