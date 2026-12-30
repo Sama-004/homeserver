@@ -42,16 +42,17 @@ good snapshot, so a broken response never looks like "everything changed".
 
 | signal | priority | when |
 |---|---|---|
-| 🎿 **Booking is LIVE** | urgent | a skiing row appears in a booking table (seat counts + a link straight to it) |
-| 🎿 **Seats back** | urgent | a Basic Skiing slot goes from 0 to more than 0 seats |
+| 🎿 **Seats open** | urgent | a skiing row has seats: newly listed with some, or back from none (seat counts + a link straight to it) |
 | 🎿 **New skiing notice** | urgent | a new notice mentions skiing/snowboarding. Its "open on <date> at <time>" becomes reminders |
 | ⏰ **Booking reminders** | urgent | 3 h, 1 h, 10 min before the opening, and at the opening. With no time stated, 10:00 AM is assumed (and said) |
 | 📅 **New session** | high | a session is added on Apply Online step 1 |
 | ⚠️ **Seats running out** | high | a Basic Skiing slot drops below `notify.lowSeats` (once per slot) |
 | 📌 **New notice** | default | any other new notice |
-| **Slot full / chart changed** | default | a Basic Skiing slot hits 0; the course page's batch list changes |
+| **Chart changed** | default | the course page's batch list changes |
 | 🏔️ **Daily check-in** | min | **off** (`notify.dailyHour: -1`). When on: once a day at `notify.dailyHour`, open slots, sessions, latest skiing notice, pending reminders. The [healthchecks.io watchdog](../README.md#watchdog-healthchecksio) is the heartbeat |
 | ⚠️ **Failing** | default | a part has failed for `failureAlertHours` |
+
+A row with no seats never pushes: listed full, just sold out, or taken down is only logged.
 
 One check sends **one** combined push, titled by its strongest signal. The first ever run
 only records a baseline (it still sets reminders from an existing skiing notice).

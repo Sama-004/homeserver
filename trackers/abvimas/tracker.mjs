@@ -239,11 +239,11 @@ async function scrape(cfg) {
   // The booking table of every listed session, plus the next session id before it is listed
   // (the step-2 URL answers by id, so a new session's slots can show before the dropdown does).
   await part('slots', async () => {
-    const sessions = [...(r.sessions || [])];
-    if (sessions.length) {
-      const top = sessions.reduce((a, b) => (a.id > b.id ? a : b));
-      sessions.push({ id: top.id + 1, name: String((int(top.name) ?? 0) + 1), probe: true });
-    }
+    // Without the session list there are no tables to read: that is "unknown", not "no slots".
+    if (!r.sessions) throw new Error('no session list to read the booking tables from');
+    const sessions = [...r.sessions];
+    const top = sessions.reduce((a, b) => (a.id > b.id ? a : b));
+    sessions.push({ id: top.id + 1, name: String((int(top.name) ?? 0) + 1), probe: true });
     const slots = [];
     for (const s of sessions) {
       const rows = parseSlots(await fetchPage(cfg, stepTwoUrl(cfg, s)));
@@ -328,12 +328,11 @@ async function maybeDaily(cfg, result, state, now) {
   const today = d.toLocaleDateString('en-CA');
   if (state.lastDailyDate === today) return;
   const ski = (state.notices || []).filter((n) => cfg.skiRe.test(n.title)).sort((a, b) => b.id - a.id);
-  const slots = (state.slots || []).filter((s) => cfg.skiRe.test(s.course));
+  const slots = (state.slots || []).filter((s) => cfg.skiRe.test(s.course) && bookable(s));
+  if (!slots.length) return; // nothing to book: no push
   const pending = state.reminders.filter((r) => !r.sent && r.before === 0);
   const lines = [
-    slots.length
-      ? `Skiing slots bookable now:\n${slots.map((s) => `• ${s.course} ${s.slot}: ${s.available}/${s.total} seats`).join('\n')}`
-      : 'No skiing slots open for booking.',
+    `Skiing slots bookable now:\n${slots.map((s) => `• ${s.course} ${s.slot}: ${seatsText(s)}`).join('\n')}`,
     `Sessions: ${(state.sessions || []).map((s) => s.name).join(', ') || '?'}`,
     `Latest skiing notice: ${ski[0] ? `${ski[0].title} (${ski[0].date})` : 'none'}`,
   ];
@@ -348,6 +347,10 @@ async function maybeDaily(cfg, result, state, now) {
 }
 
 // --- one cycle ------------------------------------------------------------------
+// Bookable = seats left. A full row shows "-" for its counts and "No Seats" for its button; an
+// unreadable count with a real booking link still counts, so a layout change can't hide seats.
+const bookable = (s) => s.available > 0 || (s.available === null && !!s.link);
+const seatsText = (s) => (s.available === null ? 'seats open (count not shown)' : `${s.available}/${s.total ?? '?'} seats left`);
 const slotKey = (s) => `${s.sessionId}|${s.code}|${norm(s.course)}|${norm(s.slot)}`;
 
 async function runOnce(cfg) {
@@ -387,41 +390,35 @@ async function runOnce(cfg) {
   // 1. SLOTS
   if (result.slots) {
     if (state.slots) {
+      // Only rows with seats push. A row without any (new, just sold out, or gone) is only logged.
       const prev = new Map(state.slots.map((s) => [slotKey(s), s]));
       const cur = new Map(result.slots.map((s) => [slotKey(s), s]));
-      const added = result.slots.filter((s) => !prev.has(slotKey(s)));
-      const addedSki = added.filter((s) => cfg.skiRe.test(s.course));
-      if (addedSki.length) {
-        const target = addedSki.filter((s) => cfg.targetRe.test(s.course));
-        sections.push(`🎿 BOOKING IS LIVE (session ${addedSki[0].session}):\n${addedSki.map((s) => `• ${s.course} | ${s.slot} | ${s.available}/${s.total} seats left | code ${s.code}`).join('\n')}`);
-        applyUrl = (target[0] || addedSki[0]).url;
-        bump(3, target.length ? '🎿 ABVIMAS Basic Skiing booking is LIVE' : '🎿 ABVIMAS skiing booking is LIVE');
+      const wasBookable = (s) => prev.has(slotKey(s)) && bookable(prev.get(slotKey(s)));
+      const opened = result.slots.filter((s) => bookable(s) && !wasBookable(s));
+      const openedSki = opened.filter((s) => cfg.skiRe.test(s.course));
+      if (openedSki.length) {
+        const target = openedSki.filter((s) => cfg.targetRe.test(s.course));
+        sections.push(`🎿 SEATS OPEN (session ${openedSki[0].session}):\n${openedSki.map((s) => `• ${s.course} | ${s.slot} | ${seatsText(s)} | code ${s.code}`).join('\n')}`);
+        applyUrl = (target[0] || openedSki[0]).url;
+        bump(3, target.length ? '🎿 ABVIMAS Basic Skiing: seats open' : '🎿 ABVIMAS skiing: seats open');
       }
-      const otherAdded = added.filter((s) => !cfg.skiRe.test(s.course));
-      if (otherAdded.length) {
-        sections.push(`New bookable courses:\n${otherAdded.map((s) => `• ${s.course} | ${s.slot} | ${s.available}/${s.total}`).join('\n')}`);
+      const openedOther = opened.filter((s) => !cfg.skiRe.test(s.course));
+      if (openedOther.length) {
+        sections.push(`New bookable courses:\n${openedOther.map((s) => `• ${s.course} | ${s.slot} | ${seatsText(s)}`).join('\n')}`);
         bump(0, '🆕 ABVIMAS: new courses bookable');
       }
-      // Seat changes on your course's rows: back from 0, gone to 0, or running low (once).
-      for (const s of result.slots.filter((s) => cfg.targetRe.test(s.course) && prev.has(slotKey(s)))) {
-        const p = prev.get(slotKey(s));
+      // Your course's rows running low (once per row).
+      for (const s of result.slots.filter((s) => cfg.targetRe.test(s.course) && wasBookable(s))) {
         const k = slotKey(s);
-        if ((p.available ?? 0) <= 0 && s.available > 0) {
-          sections.push(`🎿 Seats back: ${s.course} ${s.slot}: ${s.available}/${s.total}`);
-          applyUrl ??= s.url;
-          bump(3, '🎿 ABVIMAS Basic Skiing: seats available');
-        } else if ((p.available ?? 0) > 0 && s.available <= 0) {
-          sections.push(`Full now: ${s.course} ${s.slot} (0/${s.total})`);
-          bump(1, 'ABVIMAS: a skiing slot is full');
-        } else if (s.available > 0 && s.available < cfg.notify.lowSeats && !state.lowAlerted.includes(k)) {
+        if (s.available > 0 && s.available < cfg.notify.lowSeats && !state.lowAlerted.includes(k)) {
           sections.push(`⚠️ Only ${s.available} seats left: ${s.course} ${s.slot}`);
           state.lowAlerted.push(k);
           applyUrl ??= s.url;
           bump(2, '⚠️ ABVIMAS Basic Skiing: seats running out');
         }
       }
-      const removed = state.slots.filter((s) => !cur.has(slotKey(s)) && cfg.skiRe.test(s.course));
-      if (removed.length) sections.push(`No longer listed: ${removed.map((s) => `${s.course} ${s.slot}`).join('; ')}`);
+      for (const s of result.slots.filter((s) => !bookable(s) && (!prev.has(slotKey(s)) || wasBookable(s)))) log(`no seats: ${s.course} ${s.slot}`);
+      for (const s of state.slots.filter((s) => !cur.has(slotKey(s)))) log(`no longer listed: ${s.course} ${s.slot}`);
       state.lowAlerted = state.lowAlerted.filter((k) => cur.has(k));
     }
   }

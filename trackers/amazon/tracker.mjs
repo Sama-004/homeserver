@@ -213,7 +213,9 @@ async function maybeDailySummary(cfg, offers, state, now) {
   const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   if (state.lastDailyDate === today) return; // already sent today
 
-  const lines = offers.map((o) => `${inStock(o) ? '✅' : '❌'} ${o.name}: ${o.message}${o.price ? ` ${o.price}` : ''}`);
+  const available = offers.filter(inStock);
+  if (!available.length) return; // nothing in stock: nothing to tell
+  const lines = available.map((o) => `✅ ${o.name}: ${o.message}${o.price ? ` ${o.price}` : ''}`);
   try {
     await notify(cfg, {
       title: '📚 Amazon daily check-in',

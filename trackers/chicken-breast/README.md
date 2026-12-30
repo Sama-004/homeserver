@@ -113,7 +113,7 @@ docker compose stop chicken-tracker             # stop just this tracker
 ## Is it working?
 
 - **Daily heartbeat** (at `notify.heartbeatHour`): "still watching" with the last result
-  while checks succeed. When the last successful check is over 3 hours old it says
+  while checks succeed and it is in stock; out of stock sends nothing. When the last successful check is over 3 hours old it says
   "checks FAILING" instead, with the time of the last good check and the last error.
 - **Failure alert:** after `notify.failureAlertHours` (default 6) of nothing but failed
   checks, one push says so. It resets on the next good check.

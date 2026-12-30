@@ -58,7 +58,7 @@ One check sends at most **one** combined stock push.
 | 📚 **In stock** | urgent | a watched product goes to `IN_STOCK`. Title `Kobo Clara BW in stock on Amazon`; body: price, Amazon's stock message, product link, "Limited stock: buy now." Tapping opens the product. Also fires on the very first run if it is already in stock |
 | 📚 **Still in stock** | high | while it stays in stock, a reminder at most every `notify.remindEveryMinutes` (15) |
 | 📚 **Unusual availability** | high | the availability type changes to something other than `IN_STOCK` / `OUT_OF_STOCK` (e.g. a pre-order). Body: Amazon's message and the raw type. Fires once per change |
-| 📚 **Daily check-in** | min | once a day at `notify.dailyHour` (9, local time): ✅ / ❌ per watched product with Amazon's message. This is the **heartbeat**: if it stops arriving, the tracker is dead |
+| 📚 **Daily check-in** | min | once a day at `notify.dailyHour` (9, local time): the watched products in stock, with Amazon's message. Nothing in stock sends nothing |
 | ⚠️ **Failing** | default | checks have failed for `notify.failureAlertHours` (6). One push, reset on the next good check |
 
 Going out of stock is only logged. Every check logs each product's raw availability type,

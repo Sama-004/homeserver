@@ -171,10 +171,9 @@ async function notify(cfg, { title, message, priority, tags, click }) {
   log('ntfy push sent ->', cfg.notify.topic);
 }
 
-// --- daily summary: the once-a-day reminder AND the proof-of-life ------------
-// Sends exactly one push per day, at/after notify.dailyHour (local time — set TZ in
-// the container), no matter what the seat count is doing. If you ever STOP getting
-// it, the tracker is dead.
+// --- daily summary: the once-a-day reminder while seats are open -------------
+// Sends one push per day while there are seats, at/after notify.dailyHour (local time — set
+// TZ in the container). healthchecks.io is the heartbeat, so 0 seats needs no push.
 async function maybeDailySummary(cfg, result, state, now) {
   const hour = cfg.notify.dailyHour;
   if (hour === undefined || hour === null || hour < 0) return; // disabled
@@ -182,6 +181,7 @@ async function maybeDailySummary(cfg, result, state, now) {
   if (d.getHours() < hour) return; // not time yet today
   const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   if (state.lastDailyDate === today) return; // already sent today
+  if (result.availableSeats <= 0) return; // no seats: nothing to tell
 
   try {
     await notify(cfg, {
@@ -232,7 +232,6 @@ async function runOnce(cfg) {
   const firstEver = prev === null || prev === undefined;
   const changed = !firstEver && seats !== prev;
   const dropped = changed && seats < prev;
-  const soldOut = changed && seats === 0; // the 0-seat transition, alerted exactly once
   // Urgent mode nags while seats are low. remindMinutes defaults to 55 — deliberately
   // just UNDER the 60-minute check interval, so every hourly check while we're in
   // urgent mode actually alerts instead of being swallowed by the rate limit.
@@ -242,15 +241,8 @@ async function runOnce(cfg) {
     seats < (cfg.notify.urgentThreshold ?? 20) &&
     now - (state.lastAlertAt || 0) >= remindMs;
 
-  if (soldOut) {
-    await notify(cfg, {
-      title: `🚫 ${result.serialNo} is FULL`,
-      message: `Sold out — 0 seats left (was ${prev}).\n${result.courseName}\nGoing quiet until seats reappear.`,
-      priority: 'urgent',
-      tags: 'no_entry,mountain',
-      click: cfg.course.url,
-    });
-    state.lastAlertAt = now;
+  if (seats <= 0) {
+    if (changed) log('sold out: quiet until seats reappear');
   } else if (changed || urgentDue) {
     // ONE combined push — a change that also lands us in urgent territory must not
     // fire two notifications in the same cycle.

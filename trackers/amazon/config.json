@@ -15,7 +15,7 @@
     "topic": "",
     "//remindEveryMinutes": "While a watched product stays in stock, push a high-priority reminder at most this often.",
     "remindEveryMinutes": 15,
-    "//dailyHour": "Send one quiet (min priority) check-in push per day at/after this hour (local time; set TZ in docker-compose). It is the proof-of-life heartbeat. -1 disables.",
+    "//dailyHour": "Send one quiet (min priority) check-in push per day at/after this hour (local time; set TZ in docker-compose). It lists what is in stock; nothing in stock sends nothing. -1 disables.",
     "dailyHour": 9,
     "//failureAlertHours": "If every check fails for this long, push one warning (reset on the next good check).",
     "failureAlertHours": 6

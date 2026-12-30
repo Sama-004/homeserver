@@ -22,7 +22,7 @@
     "server": "https://ntfy.sh",
     "topic": "",
     "priority": "high",
-    "//dailyHour": "Send one summary push per day at/after this hour (local time; set TZ in docker-compose). This is both your daily reminder and the proof-of-life heartbeat. -1 disables. If you ever stop getting it, the tracker is dead.",
+    "//dailyHour": "While there are seats, send one summary push per day at/after this hour (local time; set TZ in docker-compose). 0 seats sends nothing: healthchecks.io is the heartbeat. -1 disables.",
     "dailyHour": 9,
     "//urgentThreshold": "Below this many remaining seats we enter URGENT mode: high-priority nags until you book. 0 seats is not urgent, it is sold out.",
     "urgentThreshold": 20,

@@ -257,9 +257,11 @@ async function maybeDailySummary(cfg, result, watched, unmatched, state, now) {
   const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   if (state.lastDailyDate === today) return; // already sent today
 
+  const available = watched.filter((p) => p.available);
+  if (!available.length && !unmatched.length) return; // nothing in stock: nothing to tell
   const lines = [
     `Pincode ${cfg.location.pincode} (${result.substore}):`,
-    ...watched.map((p) => `${p.available ? '✅' : '❌'} ${shortName(p.name)}${p.available ? ` ${fmtPrice(p.price)}` : ''}`),
+    ...available.map((p) => `✅ ${shortName(p.name)} ${fmtPrice(p.price)}`),
     ...unmatched.map((m) => `⚠️ "${m}" matches no product: the catalog changed, update products.match`),
   ];
   try {

@@ -56,7 +56,7 @@ One check sends at most **one** combined stock push.
 |---|---|---|
 | 🥛 **In stock** | urgent | a watched product goes from sold out to available. Lists every watched product in stock with price, inventory and product link (new ones marked 🆕). Tapping opens the first new one. Also fires on the very first run if something is already in stock |
 | 🥛 **Still in stock** | high | while any watched product stays available, a reminder at most every `notify.remindEveryMinutes` (30) |
-| 🥛 **Daily check-in** | min | once a day at `notify.dailyHour` (9, local time): ✅ / ❌ per watched product, plus a ⚠️ line for any match pattern that hits no product. This is the **heartbeat**: if it stops arriving, the tracker is dead |
+| 🥛 **Daily check-in** | min | once a day at `notify.dailyHour` (9, local time): the watched products in stock, plus a ⚠️ line for any match pattern that hits no product. Nothing in stock sends nothing: the [healthchecks.io watchdog](../README.md#watchdog-healthchecksio) is the heartbeat |
 | ⚠️ **Failing** | default | checks have failed for `notify.failureAlertHours` (6). One push, reset on the next good check |
 
 Going out of stock is only logged. The stock alert's body reminds you to pick pincode 700032
@@ -125,7 +125,7 @@ variables win over the file.
 - **Pincode not found** means the pincode lookup returned no exact match: Amul stopped
   delivering there or the lookup changed. It counts as a failed check, not as "sold out".
 - **Product renamed:** matching is by name, so a rename can drop a product silently. The
-  daily check-in lists every watched product by name and flags patterns that match nothing.
+  daily check-in lists the watched products in stock and flags patterns that match nothing.
   Run `--dump` to see the current names.
 - 5 minutes is a deliberate trade-off. Restocks sell out within the hour, and one check
   costs about 20 KB.

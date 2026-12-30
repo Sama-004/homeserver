@@ -35,10 +35,10 @@ and leaves state **unchanged** rather than firing a false alert.
 
 | when | what |
 |------|------|
-| **Daily summary** | once per day at/after `notify.dailyHour` (default 9, local time) — seats / capacity / fee / dates. This is also the **heartbeat**: if it stops arriving, the notifier is dead. |
+| **Daily summary** | while there are seats, once per day at/after `notify.dailyHour` (default 9, local time) — seats / capacity / fee / dates. |
 | **Urgent mode** | while `0 < seats < notify.urgentThreshold` (default 20), a **high-priority** push at most every `notify.urgentRemindMinutes` (default 55 min — i.e. effectively every hourly check). |
 | **Seat change** | any time the count changes; high priority when it **drops**. |
-| **Course full** | a one-time push when seats hit **0**. |
+| **0 seats** | nothing: it stays quiet until seats reappear. The [healthchecks.io watchdog](../README.md#watchdog-healthchecksio) is the heartbeat. |
 
 ## Setup
 
@@ -121,7 +121,7 @@ Secrets live in **`.env`** (gitignored), everything else in `config.json`.
 | `api.templateID` | `3` — the courses template |
 | `api.categoryName` | `"Mountaineering"` — the filter sent with the request |
 | `api.timeoutMs` | per-request timeout |
-| `notify.dailyHour` | hour (local) for the daily summary / heartbeat |
+| `notify.dailyHour` | hour (local) for the daily summary, sent only while there are seats |
 | `notify.urgentThreshold` | seats below which every check pushes a high-priority nag |
 | `notify.urgentRemindMinutes` | rate limit for those urgent pushes (default 55) |
 | `notify.priority` | ntfy priority for normal pushes |

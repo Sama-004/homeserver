@@ -190,6 +190,7 @@ async function maybeHeartbeat(cfg, state) {
 
   const lastOk = state.checkedAt ? Date.parse(state.checkedAt) : null;
   const healthy = lastOk !== null && now - lastOk < STALE_HOURS * 3_600_000;
+  if (healthy && state.inStock !== true) return; // out of stock: nothing to tell
   const status =
     state.inStock === true
       ? `IN STOCK (inventory ${state.lastInventory})`
