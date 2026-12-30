@@ -242,15 +242,17 @@ async function startAttempt(hit) {
       if (req.method() !== 'POST' || !/name="btnSubmit"|(^|&)btnSubmit=/.test(req.postData() || '')) return route.continue().catch(() => {});
       a.submitting++; // from here on, waiting for the lock included, only the raw answer counts
       return withSubmitLock(async () => {
-        if (booked || a.closed || a.closing) {
+        const drop = () => {
           if (a.closing) closeAttempt(a, 'the seat is gone');
           return route.abort().catch(() => {});
-        }
+        };
+        if (booked || a.closed || a.closing) return drop();
         // pace: at least minSubmitGapSeconds between any two submits, across all tabs
         const gap = cfg.book.minSubmitGapSeconds * 1000 - (Date.now() - lastSubmitAt);
         if (gap > 0) await sleep(gap);
-        if (booked || a.closed || a.closing) return route.abort().catch(() => {});
+        if (booked || a.closed || a.closing) return drop();
         lastSubmitAt = Date.now();
+        a.submits++;
         // Send the Submit ourselves (no redirect following) and judge the raw answer before any
         // other tab may submit; then hand the answer to the page as if nothing happened.
         let resp, body;
@@ -265,7 +267,7 @@ async function startAttempt(hit) {
           return;
         }
         const v = verdict(resp.status(), resp.headers().location || '', body.toString('utf8'));
-        log(`${a.key}: submit answered ${resp.status()}: ${v.why}`);
+        log(`${a.key}: submit #${a.submits} answered ${resp.status()}: ${v.why}`);
         await route.fulfill({ response: resp, body }).catch(() => {});
         if (v.outcome === 'rejected') return;
         await a.page.waitForLoadState('load', { timeout: 30_000 }).catch(() => {});
@@ -315,15 +317,10 @@ async function judge(a) {
     const st = await a.page
       .evaluate(() => {
         const g = (k) => sessionStorage.getItem(`iism-autofill:${k}`);
-        return { done: g('done'), last: g('lastResult'), tried: g('tried'), title: document.title, text: (document.body?.innerText || '').slice(0, 3000), onForm: !!document.getElementById('txtName') };
+        return { done: g('done'), title: document.title, text: (document.body?.innerText || '').slice(0, 3000), onForm: !!document.getElementById('txtName') };
       })
       .catch(() => null); // mid-navigation
     if (!st || a.submitting || booked) return;
-    const tried = Object.values(JSON.parse(st.tried || '{}')).reduce((x, y) => x + y, 0);
-    if (tried > a.submits) {
-      a.submits = tried;
-      log(`${a.key}: submit #${tried}${st.last ? ` (last answer: ${JSON.parse(st.last)})` : ''}`);
-    }
     const done = st.done && JSON.parse(st.done);
     // Neither the form nor an error page, and no Submit was accepted (that is judged above, on the
     // raw answer): a "closed" or maintenance page, not a booking.
@@ -442,7 +439,7 @@ async function loop() {
           // mid-submit: let that answer land, the lock closes the tab before its next submit
           if (a.submitting) a.closing = true;
           else await closeAttempt(a, 'the seat is gone');
-        }
+        } else a.closing = false;
       }
       if (!booked && existsSync(SCRIPT_PATH) && MOBILE) {
         if (hits.length && !attempts.size)
