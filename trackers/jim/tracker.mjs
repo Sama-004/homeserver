@@ -231,8 +231,8 @@ function findNews(cfg, state, r) {
     const fresh = page.lines.filter((l) => !seen.has(norm(l)) && !cfg.ignoreRe.test(l) && !news.some((n) => n.body.includes(l)));
     if (!fresh.length) continue;
     const important = fresh.some((l) => /\bski|snow|regist|admission|apply|course prog|vacan|seats?\b/i.test(l));
-    const withLink = (l) => (page.links.has(norm(l)) ? `${l}\n   ${page.links.get(norm(l))}` : l);
-    add(important ? 2 : 1, important ? 'JIM: new announcement' : 'JIM: site updated', `📢 New on the ${name} page:\n${fresh.slice(0, 15).map((l) => `• ${withLink(l.slice(0, 300))}`).join('\n')}${fresh.length > 15 ? `\n…and ${fresh.length - 15} more` : ''}`);
+    const withLink = (l) => l.slice(0, 300) + (page.links.has(norm(l)) ? `\n   ${page.links.get(norm(l))}` : '');
+    add(important ? 2 : 1, important ? 'JIM: new announcement' : 'JIM: site updated', `📢 New on the ${name} page:\n${fresh.slice(0, 15).map((l) => `• ${withLink(l)}`).join('\n')}${fresh.length > 15 ? `\n…and ${fresh.length - 15} more` : ''}`);
   }
   return news.sort((a, b) => b.level - a.level);
 }
