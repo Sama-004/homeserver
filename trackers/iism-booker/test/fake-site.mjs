@@ -7,6 +7,10 @@
 // Also records ntfy pushes (POST/PUT anything else) to PUSH_LOG.
 //
 // Env: PORT (8790), SEATS_FILE (JSON {batchId: seats}), REJECT_N (reject the first n submits),
+//      REJECT_SAY (the message a rejected submit gets), HANG_N (accept the first n submits but
+//      never answer them), SUBMIT_HTTP (answer the first submit with this error status),
+//      OUTAGE_S (after the first submit, answer everything with 503 for this many seconds),
+//      CLOSED_S (from the first postback on, redirect to a "closed" page for this many seconds),
 //      ERR_RATE (0..1: share of POSTs answered with an IIS 503 page), PUSH_LOG, SUBMIT_LOG.
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, appendFileSync } from 'node:fs';
@@ -18,6 +22,12 @@ const CACHE = HERE + '.cache/';
 mkdirSync(CACHE, { recursive: true });
 const env = process.env;
 let submits = 0;
+let outageUntil = 0;
+let closedUntil = null;
+const errorPage = (res, code, what) => {
+  res.writeHead(code, { 'content-type': 'text/html' });
+  res.end(`<html><head><title>${what}</title></head><body><h3>HTTP Error ${code} - ${what}</h3></body></html>`);
+};
 
 // Today's real layout (17 Nov 2026), Kargil included.
 const COURSES = [['21', 'Snow Skiing Courses at Gulmarg'], ['22', 'Snow Skiing Courses at Kargil'], ['23', 'MOI Courses at Gulmarg']];
@@ -75,6 +85,15 @@ async function asset(path) {
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (/^\/admission_form\.aspx$/i.test(url.pathname)) {
+    // the booker's seat checks use the dummy number; only the booking tabs see the outage
+    if (Date.now() < outageUntil && url.searchParams.get('mobile') !== '123456789') return errorPage(res, 503, 'Service Unavailable');
+    if (env.CLOSED_S && url.searchParams.get('mobile') !== '123456789') {
+      if (req.method === 'POST') closedUntil ??= Date.now() + Number(env.CLOSED_S) * 1000;
+      if (Date.now() < closedUntil) {
+        res.writeHead(302, { location: '/Closed.aspx' });
+        return res.end();
+      }
+    }
     const f = {};
     if (req.method === 'POST') {
       const chunks = [];
@@ -93,10 +112,21 @@ createServer(async (req, res) => {
         submits++;
         const entry = { n: submits, mobile: url.searchParams.get('mobile'), txtMobileNo: f.txtMobileNo, course: f.ddlCourse, level: f.ddlCourseLevel, batch: f.ddlScheduleCourse, name: f.txtName, dob: f.txtDateOfBirth, files: Object.keys(files).length };
         const seats = seatsOf(f.ddlScheduleCourse);
+        const record = (result) => env.SUBMIT_LOG && appendFileSync(env.SUBMIT_LOG, JSON.stringify({ ...entry, result }) + '\n');
+        if (submits <= Number(env.HANG_N || 0)) return record('accepted, never answered');
+        if (submits === 1 && env.SUBMIT_HTTP) {
+          record(`HTTP ${env.SUBMIT_HTTP}`);
+          return errorPage(res, Number(env.SUBMIT_HTTP), env.SUBMIT_HTTP === '504' ? 'Gateway Time-out' : 'Service Unavailable');
+        }
+        if (submits === 1 && env.OUTAGE_S) {
+          outageUntil = Date.now() + Number(env.OUTAGE_S) * 1000;
+          record('HTTP 503, outage starts');
+          return errorPage(res, 503, 'Service Unavailable');
+        }
         if (submits <= Number(env.REJECT_N || 0) || seats <= 0) {
           if (env.SUBMIT_LOG) appendFileSync(env.SUBMIT_LOG, JSON.stringify({ ...entry, result: 'rejected' }) + '\n');
           res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-          return res.end(render(f, 'Seat Not Available', url.searchParams.get('mobile') || ''));
+          return res.end(render(f, env.REJECT_SAY || 'Seat Not Available', url.searchParams.get('mobile') || ''));
         }
         if (env.SUBMIT_LOG) appendFileSync(env.SUBMIT_LOG, JSON.stringify({ ...entry, result: 'accepted' }) + '\n');
         res.writeHead(302, { location: '/PaymentPage.aspx?app=12345' });
@@ -105,6 +135,10 @@ createServer(async (req, res) => {
     }
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return res.end(render(f, '', url.searchParams.get('mobile') || ''));
+  }
+  if (/^\/Closed\.aspx$/i.test(url.pathname)) {
+    res.writeHead(200, { 'content-type': 'text/html' });
+    return res.end('<html><head><title>IISM</title></head><body><p>Bookings are closed.</p></body></html>');
   }
   if (/^\/PaymentPage\.aspx$/i.test(url.pathname)) {
     res.writeHead(200, { 'content-type': 'text/html' });

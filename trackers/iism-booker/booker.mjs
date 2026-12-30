@@ -12,7 +12,8 @@
 // for every batch's seats at once, in parallel: a full check is one round trip.
 // Booking uses the user's real number in a fresh browser tab per (course, batch) with
 // seats, so the site's own JavaScript and validators run exactly as in a real browser.
-// It stops for good after the first submit that the site accepts (data/booked.json).
+// It stops for good after the first submit that the site accepts, or that gets no answer and so
+// may have gone through (data/booked.json).
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -189,11 +190,24 @@ async function getBrowser() {
 }
 
 // The site's answer to a Submit: moved on (redirect / any page that isn't the form or an error)
-// = success; the form again = rejected (with its message); an error page = unknown, keep trying.
-const SUCCESS = /success|submitted|thank|payment|pay now|already|registered|application (no|number|id)|reference (no|number)|confirmed/i;
+// = accepted; the form again = rejected (with its message); an error page = the site refused it,
+// keep trying. A gateway that gave up on the server = no answer: it may have gone through.
+// Does the site's message mean the application went in? Words that also turn up in refusals
+// ("Seats are already full, thank you") count only when the message does not say the seats are gone.
+const NEGATED = /\bunsuccess\w*|\b(not|never)\s+((yet|been|be)\s+)*(success\w*|submitted|registered|confirmed)(\s+success\w*)?/gi;
+const STRONG = /success|submitted|registered|confirmed|\bapplication (no\b(?! longer)|number|id\b)|\breference (no\b|number)/i;
+const WEAK = /thank|payment|pay now|already/i;
+const NO_SEATS = /\b(seats?|batch|course|schedule|quota)\s+((is|are|was|were|has|have|been|now|all|already|currently)\s+)*(full|filled|closed|over|sold out|unavailable|not available)\b|\balready\s+(been\s+)?(full|filled|closed|over|taken|sold|reserved|allotted)\b|\bseats?\s+((is|are|has|have|been)\s+)*already\s+(been\s+)?booked\b|\b(no|0|zero)\s+(more\s+)?seats?\b/i;
+const saysAccepted = (said) => {
+  const t = said.replace(NEGATED, ' ');
+  return STRONG.test(t) || (WEAK.test(t) && !NO_SEATS.test(t));
+};
+const NO_GATEWAY_ANSWER = /Bad Gateway|Gateway Time-?out/i;
+// route.fetch errors from before the request left this machine: nothing was submitted.
+const NEVER_SENT = /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|connect ETIMEDOUT|before secure TLS connection/i;
 function verdict(status, location, html) {
   if (status >= 300 && status < 400) {
-    return /admission_form\.aspx/i.test(location) ? { success: false, why: `redirected back to the form` } : { success: true, why: `the site moved on to ${location}` };
+    return /admission_form\.aspx/i.test(location) ? { outcome: 'rejected', why: `redirected back to the form` } : { outcome: 'accepted', why: `the site moved on to ${location}` };
   }
   const said = [
     ...alertsIn(html).filter((t) => !staticAlerts.has(t)),
@@ -201,10 +215,11 @@ function verdict(status, location, html) {
     /<span id="lblCheckError"[^>]*>([\s\S]*?)<\/span>/.exec(html)?.[1],
   ].map((x) => norm(String(x || '').replace(/<[^>]+>/g, ' '))).filter(Boolean).join(' · ');
   // The form itself carries a hidden __VIEWSTATE, so check "is it the form" before "is it an error page".
-  if (status < 400 && html.includes('txtName')) return SUCCESS.test(said) ? { success: true, why: `the site said "${said}"` } : { success: false, why: said ? `rejected: "${said}"` : 'the form came back with no message' };
+  if (status < 400 && html.includes('txtName')) return saysAccepted(said) ? { outcome: 'accepted', why: `the site said "${said}"` } : { outcome: 'rejected', why: said ? `rejected: "${said}"` : 'the form came back with no message' };
   const visible = norm(html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ')).slice(0, 3000);
-  if (status >= 400 || ERROR_PAGE.test(visible)) return { success: false, why: `site error (HTTP ${status}): ${visible.slice(0, 100)}` };
-  return { success: true, why: `the site answered with another page (${norm(/<title>([\s\S]*?)<\/title>/i.exec(html)?.[1] || 'no title')})` };
+  if (status === 502 || status === 504 || NO_GATEWAY_ANSWER.test(visible)) return { outcome: 'unanswered', why: `the site's gateway gave up waiting (HTTP ${status})` };
+  if (status >= 400 || ERROR_PAGE.test(visible)) return { outcome: 'rejected', why: `site error (HTTP ${status}): ${visible.slice(0, 100)}` };
+  return { outcome: 'accepted', why: `the site answered with another page (${norm(/<title>([\s\S]*?)<\/title>/i.exec(html)?.[1] || 'no title')})` };
 }
 
 const ERROR_PAGE = /HTTP Error 5\d\d|Service Unavailable|Server Error in|Runtime Error|viewstate|Bad Gateway|Gateway Time-?out|Server Too Busy|Internal Server Error|Request Timeout/i;
@@ -212,7 +227,7 @@ const ERROR_PAGE = /HTTP Error 5\d\d|Service Unavailable|Server Error in|Runtime
 async function startAttempt(hit) {
   const key = `${hit.ti}|${hit.batch.value}`;
   if (attempts.has(key) || booked || attempts.size >= cfg.book.maxParallel || !MOBILE) return;
-  const a = { key, hit, started: Date.now(), zeroStreak: 0, submits: 0, closed: false };
+  const a = { key, hit, started: Date.now(), zeroStreak: 0, submits: 0, submitting: 0, closed: false };
   attempts.set(key, a);
   log(`BOOKING ${hit.target} | ${hit.batch.text} (${hit.seats} seats)`);
   try {
@@ -225,6 +240,7 @@ async function startAttempt(hit) {
       const req = route.request();
       if (process.env.DEBUG) log(`route ${a.key} ${req.method()} ${(req.postData() || '').length}b submit=${/name="btnSubmit"|(^|&)btnSubmit=/.test(req.postData() || '')}`);
       if (req.method() !== 'POST' || !/name="btnSubmit"|(^|&)btnSubmit=/.test(req.postData() || '')) return route.continue().catch(() => {});
+      a.submitting++; // from here on, waiting for the lock included, only the raw answer counts
       return withSubmitLock(async () => {
         if (booked || a.closed || a.closing) {
           if (a.closing) closeAttempt(a, 'the seat is gone');
@@ -233,33 +249,31 @@ async function startAttempt(hit) {
         // pace: at least minSubmitGapSeconds between any two submits, across all tabs
         const gap = cfg.book.minSubmitGapSeconds * 1000 - (Date.now() - lastSubmitAt);
         if (gap > 0) await sleep(gap);
-        if (booked || a.closed) return route.abort().catch(() => {});
+        if (booked || a.closed || a.closing) return route.abort().catch(() => {});
         lastSubmitAt = Date.now();
-        a.submitting = true;
+        a.sent = true;
+        // Send the Submit ourselves (no redirect following) and judge the raw answer before any
+        // other tab may submit; then hand the answer to the page as if nothing happened.
+        let resp, body;
         try {
-          // Send the Submit ourselves (no redirect following) and judge the raw answer before any
-          // other tab may submit; then hand the answer to the page as if nothing happened.
-          let resp = null;
-          try {
-            resp = await route.fetch({ maxRedirects: 0, timeout: 150_000 });
-          } catch (e) {
-            log(`${a.key}: submit request failed: ${e.message}`);
-            return route.abort().catch(() => {});
-          }
-          const body = await resp.body().catch(() => Buffer.alloc(0));
-          const v = verdict(resp.status(), resp.headers().location || '', body.toString('utf8'));
-          log(`${a.key}: submit answered ${resp.status()}: ${v.why}`);
-          await route.fulfill({ response: resp, body }).catch(() => {});
-          if (v.success) {
-            await a.page.waitForLoadState('load', { timeout: 30_000 }).catch(() => {});
-            await sleep(2000);
-            const text = await a.page.evaluate(() => document.body?.innerText || '').catch(() => '');
-            await finish(a, v.why, a.page.url(), text);
-          }
-        } finally {
-          a.submitting = false;
+          resp = await route.fetch({ maxRedirects: 0, timeout: cfg.book.answerSeconds * 1000 });
+          body = await resp.body();
+        } catch (e) {
+          const why = e.message.split('\n')[0];
+          log(`${a.key}: submit request failed: ${why}`);
+          await route.abort().catch(() => {});
+          if (!NEVER_SENT.test(e.message)) await finish(a, `the site did not answer the Submit (${why})`, FORM, '', true);
+          return;
         }
-      });
+        const v = verdict(resp.status(), resp.headers().location || '', body.toString('utf8'));
+        log(`${a.key}: submit answered ${resp.status()}: ${v.why}`);
+        await route.fulfill({ response: resp, body }).catch(() => {});
+        if (v.outcome === 'rejected') return;
+        await a.page.waitForLoadState('load', { timeout: 30_000 }).catch(() => {});
+        await sleep(2000);
+        const text = await a.page.evaluate(() => document.body?.innerText || '').catch(() => '');
+        await finish(a, v.why, a.page.url(), text, v.outcome === 'unanswered');
+      }).finally(() => { a.submitting--; });
     });
     a.page.goto(`${FORM}?mobile=${MOBILE}`, { timeout: 120_000 }).catch(() => {});
     a.timer = setInterval(() => watchAttempt(a).catch((e) => log(`attempt ${key}:`, e.message)), 1000);
@@ -305,26 +319,42 @@ async function judge(a) {
         return { done: g('done'), last: g('lastResult'), tried: g('tried'), title: document.title, text: (document.body?.innerText || '').slice(0, 3000), onForm: !!document.getElementById('txtName') };
       })
       .catch(() => null); // mid-navigation
-    if (!st) return;
+    if (!st || a.submitting || booked) return;
     const tried = Object.values(JSON.parse(st.tried || '{}')).reduce((x, y) => x + y, 0);
     if (tried > a.submits) {
       a.submits = tried;
       log(`${a.key}: submit #${tried}${st.last ? ` (last answer: ${JSON.parse(st.last)})` : ''}`);
     }
     const done = st.done && JSON.parse(st.done);
-    const onIism = /admission\.iismgulmarg\.in/i.test(url);
-    if (st.onForm) a.sawForm = true;
-    // Anything that is neither the form nor an error page, once the form has loaded, means the site moved on
-    // (a payment gateway can come faster than this 1 s poll sees the submit count).
-    const leftForm = a.sawForm && !st.onForm && !ERROR_PAGE.test(`${st.title} ${st.text}`) && !(onIism && /admission_form\.aspx/i.test(url));
-    if (done || leftForm) return finish(a, done || `the site moved on to ${url}`, url, st.text);
+    // Neither the form nor an error page. After a Submit the site moved on (a payment gateway can
+    // come faster than this 1 s poll); before any Submit it is no booking (a "closed" page).
+    const elsewhere = !st.onForm && /^http/.test(url) && !ERROR_PAGE.test(`${st.title} ${st.text}`) && !/admission_form\.aspx$/i.test(new URL(url).pathname);
+    if (elsewhere && a.sent) return finish(a, `the site moved on to ${url}`, url, st.text);
+    if (elsewhere) {
+      log(`${a.key}: sent to ${url} before any submit, loading the form again`);
+      await sleep(5000);
+      await a.page.goto(`${FORM}?mobile=${MOBILE}`, { timeout: 120_000 }).catch(() => {});
+      return;
+    }
+    if (done) {
+      // The userscript only guesses from the page. Every Submit's raw answer was judged above and
+      // none was accepted, so its "done" is wrong: put it back to work.
+      log(`${a.key}: the userscript stopped (${done}), but no submit was accepted: starting it again`);
+      await a.page.evaluate(() => ['done', 'awaiting'].forEach((k) => sessionStorage.removeItem(`iism-autofill:${k}`))).catch(() => {});
+      await a.page.goto(`${FORM}?mobile=${MOBILE}`, { timeout: 120_000 }).catch(() => {});
+      return;
+    }
     if (Date.now() - a.started > cfg.book.attemptMinutes * 60_000) return closeAttempt(a, `no success in ${cfg.book.attemptMinutes} min`);
   }
 }
 
-async function finish(a, why, url, text) {
+const REARM = 'docker compose exec iism-booker rm data/booked.json && docker compose restart iism-booker';
+
+// unsure: the Submit got no answer, so it may or may not have gone through. Stops all the same,
+// because another Submit could make a second application; the user checks and re-arms.
+async function finish(a, why, url, text, unsure = false) {
   if (booked) return;
-  booked = { at: new Date().toISOString(), target: a.hit.target, batch: a.hit.batch.text, why, url };
+  booked = { at: new Date().toISOString(), target: a.hit.target, batch: a.hit.batch.text, why, url, unsure };
   writeJson('booked.json', booked);
   const shot = join(DATA, 'shots', `submitted-${Date.now()}.png`);
   let png = null;
@@ -334,11 +364,16 @@ async function finish(a, why, url, text) {
   } catch (e) {
     log('screenshot failed:', e.message);
   }
-  log(`SUBMITTED? ${why} | ${url}`);
+  log(`${unsure ? 'NO ANSWER' : 'SUBMITTED?'} ${why} | ${url}`);
   const message =
     `${a.hit.target}: ${a.hit.batch.text}\n${why}\n\nPage: ${url}\n\n${String(text || '').replace(/\s+\n/g, '\n').slice(0, 1200)}\n\n` +
-    'Check your SMS/email for the payment link and pay now. The booker has stopped: delete data/booked.json to re-arm it.';
-  const p = { title: 'IISM: application SUBMITTED, pay now', message, priority: 'urgent', tags: 'skier,rotating_light,white_check_mark', click: url };
+    (unsure
+      ? 'It may or may not have gone through. Check your SMS/email now: a payment link means it did, so pay. The booker has stopped so it cannot apply twice.'
+      : 'Check your SMS/email for the payment link and pay now. The booker has stopped.') +
+    ` To start it again, in trackers/ on the server:\n${REARM}`;
+  const p = unsure
+    ? { title: 'IISM: a Submit got NO ANSWER, check SMS/email', message, priority: 'urgent', tags: 'skier,rotating_light,question', click: url }
+    : { title: 'IISM: application SUBMITTED, pay now', message, priority: 'urgent', tags: 'skier,rotating_light,white_check_mark', click: url };
   await push(png ? { ...p, file: png, filename: 'iism-submitted.png' } : p).catch(() => pushSafe(p));
   // Every other tab stops at once: one application is the goal, two would be a mess.
   for (const other of [...attempts.values()]) if (other !== a) await closeAttempt(other, 'another tab got through');
@@ -352,6 +387,7 @@ async function finish(a, why, url, text) {
 const stats = { checks: 0, ok: 0, day: null, lastSeats: null, failingSince: null, failAlerted: false };
 let lastPing = 0;
 let lastUnarmed = '';
+const stopped = () => (booked.unsure ? 'a Submit got no answer' : 'already booked');
 const hitsKey = (hits) => hits.map((h) => `${h.ti}|${h.batch.value}`).join(',');
 
 async function healthPing() {
@@ -373,7 +409,7 @@ async function daily(results) {
   await pushSafe({
     title: '🏔️ IISM booker check-in',
     message:
-      `${booked ? `BOOKED: ${booked.target} ${booked.batch} (${booked.at}). Not booking any more.` : 'Armed: books the first seat that shows.'}\n` +
+      `${booked ? `${booked.unsure ? 'STOPPED after a Submit with no answer' : 'BOOKED'}: ${booked.target} ${booked.batch} (${booked.at}). Not booking any more.` : 'Armed: books the first seat that shows.'}\n` +
       `Checks since yesterday: ${checks} OK, every ${cfg.watch.everySeconds}s.\n` +
       `Watching: ${(saved || []).map((s) => `${TARGETS[s.ti].name} (${s.batches.length})`).join(', ') || '(nothing listed)'}\n` +
       `Seats now: ${open.map((r) => `${r.target} ${r.batch.text} = ${r.seats}`).join('; ')}`,
@@ -385,7 +421,7 @@ async function daily(results) {
 async function loop() {
   if (!MOBILE) log('WARNING: IISM_MOBILE is not set: watching only, no booking');
   if (!existsSync(SCRIPT_PATH)) log(`WARNING: ${SCRIPT_PATH} is missing: watching only, no booking`);
-  log(`watching every ${cfg.watch.everySeconds}s: ${TARGETS.map((t) => t.name).join(', ')}${booked ? ` (already booked ${booked.at}: not booking)` : ''}`);
+  log(`watching every ${cfg.watch.everySeconds}s: ${TARGETS.map((t) => t.name).join(', ')}${booked ? ` (${stopped()} ${booked.at}: not booking)` : ''}`);
   let prev = '';
   let lastSummary = Date.now();
   for (;;) {
@@ -453,6 +489,6 @@ if (args.includes('--check')) {
     await browser?.close().catch(() => {});
     process.exit(0);
   });
-  pushSafe({ title: 'IISM booker started', message: `Watching ${TARGETS.map((t) => t.name).join(', ')} every ${cfg.watch.everySeconds}s.${booked ? ' Already booked: not booking.' : ''}`, priority: 'low', tags: 'skier' });
+  pushSafe({ title: 'IISM booker started', message: `Watching ${TARGETS.map((t) => t.name).join(', ')} every ${cfg.watch.everySeconds}s.${booked ? ` Not booking: ${stopped()} ${booked.at}.` : ''}`, priority: 'low', tags: 'skier' });
   await loop();
 }

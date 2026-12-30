@@ -27,23 +27,41 @@ Chrome's own network-error page, where no userscript runs.
 1. The booker sends the request itself (Playwright `route.fetch`, redirects not followed).
 2. It judges the raw answer before any other tab may submit:
    - a redirect away from the form, or any other page, means **accepted**;
-   - the form coming back means **rejected**, with the site's message;
-   - a 503 or other error page means **unknown**, so it keeps trying.
+   - the form coming back means **rejected**, with the site's message ("Seats are already
+     full" is a rejection, "You have already registered" is not);
+   - a 503 or other error page means the site **refused** it, so it keeps trying;
+   - no answer within `book.answerSeconds`, a dropped connection, or a 502/504 from a gateway
+     means **unknown**: it may have gone through. The booker stops and pushes, because
+     submitting again could make a second application.
 3. It hands the answer to the page.
 
-On "accepted", every waiting Submit is cancelled. Submits are at least 3 s apart, and a tab
+Only these raw answers count. If the userscript decides by itself that it is done, the booker
+puts it back to work. A page the site redirects to before any Submit (a "closed" page) is not
+a booking either.
+
+On "accepted" or "unknown", every waiting Submit is cancelled. Submits are at least 3 s apart, and a tab
 closes once its batch shows 0 seats for 3 checks in a row.
 
 **After a success** it writes `data/booked.json` and stops booking for good, so it never
 makes a second application. It pushes **"IISM: application SUBMITTED, pay now"** (urgent,
-with the screenshot and the page text) and keeps the accepted tab open. Delete
-`data/booked.json` and restart to re-arm it.
+with the screenshot and the page text) and keeps the accepted tab open.
+
+**After a Submit with no answer** it stops the same way, with `"unsure": true` in
+`data/booked.json`, and pushes **"IISM: a Submit got NO ANSWER, check SMS/email"** (urgent).
+A payment link by SMS or email means it went through. If nothing comes, start it again.
+
+To re-arm it after either, from `trackers/`:
+
+```bash
+docker compose exec iism-booker rm data/booked.json && docker compose restart iism-booker
+```
 
 ## Pushes
 
 | push | priority |
 |---|---|
 | IISM: application SUBMITTED, pay now (+ screenshot) | urgent |
+| IISM: a Submit got NO ANSWER, check SMS/email | urgent |
 | IISM seat open: booking now | high |
 | IISM seat open (booker not armed): no `IISM_MOBILE` or userscript | urgent |
 | checks failing for an hour | default |
@@ -76,6 +94,7 @@ The userscript is read on every booking, so replacing it takes effect without a 
 | `watch.rebuildMinutes` | how often to redo the course → level walk |
 | `book.maxParallel` | booking tabs at once |
 | `book.minSubmitGapSeconds` | minimum gap between any two submits |
+| `book.answerSeconds` | how long to wait for the answer to a Submit before stopping |
 | `book.closeAfterZeroChecks` | close a tab after its batch shows 0 seats this many checks in a row |
 | `book.attemptMinutes` | give a tab up after this long |
 
@@ -83,7 +102,9 @@ The userscript is read on every booking, so replacing it takes effect without a 
 
 `test/fake-site.mjs` serves the real form page (`test/form.html`, fetched with the dummy
 number) with ASP.NET-style postbacks, seat counts read from a JSON file on every request,
-submit rejection (`REJECT_N`), random 503s (`ERR_RATE`), a payment-page redirect, and an ntfy
+submit rejection (`REJECT_N`, `REJECT_SAY`), submits that are never answered (`HANG_N`) or get
+an error page (`SUBMIT_HTTP`), an outage after a submit (`OUTAGE_S`), a "closed" page
+(`CLOSED_S`), random 503s (`ERR_RATE`), a payment-page redirect, and an ntfy
 stand-in that records pushes. Point a copy of `config.json`'s `site.formUrl` at it,
 set `NTFY_SERVER` to it, `IISM_MOBILE` to a fake number and `CHROMIUM_PATH` to a local
 Chromium, then edit the seats file while the booker runs.
@@ -92,7 +113,12 @@ Scenarios checked this way:
 - seats appear: booked once, with all 6 documents;
 - two batches open, first submits rejected: exactly **one** application;
 - the site keeps rejecting and the seat goes: paced submits, the tab closes, nothing booked;
-- 25% of requests are 503s: still booked once.
+- 25% of requests are 503s: still booked once;
+- rejected with "Seats are already full": keeps trying, then booked once;
+- a submit the site takes but never answers, or answers with a 504: one submit, then it stops
+  and pushes, and stays stopped after a restart;
+- a 503 on submit and an outage longer than the userscript's own time limit: booked once after it;
+- redirected to a "closed" page before any submit: not a booking, and booked once it reopens.
 
 **Not testable without really applying:** what the real site does after an accepted submit
 (a payment page or an SMS link). The screenshot push is how you'll see it.

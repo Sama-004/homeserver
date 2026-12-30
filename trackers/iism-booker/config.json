@@ -25,12 +25,13 @@
     "intervalMinutes": 10
   },
 
-  "//book": "maxParallel booking tabs (one per course+batch with seats). A tab closes when its batch shows 0 seats for closeAfterZeroChecks checks in a row, or after attemptMinutes.",
+  "//book": "maxParallel booking tabs (one per course+batch with seats). A tab closes when its batch shows 0 seats for closeAfterZeroChecks checks in a row, or after attemptMinutes. A Submit with no answer after answerSeconds stops the booker: it may have gone through.",
   "book": {
     "maxParallel": 4,
     "closeAfterZeroChecks": 3,
     "attemptMinutes": 20,
-    "minSubmitGapSeconds": 3
+    "minSubmitGapSeconds": 3,
+    "answerSeconds": 150
   },
 
   "notify": {
