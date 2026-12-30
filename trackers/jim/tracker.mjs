@@ -130,13 +130,13 @@ function parseProgramme(cfg, pdfText) {
   const batches = [];
   let above = {};
   for (const line of pdfText.split('\n')) {
-    if (!/^\s*\d+\s.*\b\d+ days\b/.test(line)) continue;
+    if (!/^\s*\d+\s.*\b\d+ days\b/i.test(line)) continue;
     const cells = ROW.exec(line.trimEnd())?.slice(1).map((c) => c.replace(/\s+/g, ' '));
-    const row = cells ? Object.fromEntries(COLUMNS.map((c, i) => [c, cells[i] === '-do-' ? above[c] : cells[i]])) : {};
+    const row = cells ? Object.fromEntries(COLUMNS.map((c, i) => [c, /^-do-$/i.test(cells[i]) ? above[c] : cells[i]])) : {};
     above = row; // an unreadable row leaves nothing for the next one's "-do-" to repeat
     const readable = COLUMNS.every((c) => row[c]);
     if (!cfg.courseRe.test(row.course ?? line)) {
-      if (cells?.[1] === '-do-' && !row.course) throw new Error(`programme: cannot tell the course of "${line.trim().replace(/\s+/g, ' ')}"`);
+      if (!row.course && /^\s*\d+\s+-do-/i.test(line)) throw new Error(`programme: cannot tell the course of "${line.trim().replace(/\s+/g, ' ')}"`);
       continue;
     }
     if (!readable) throw new Error(`programme: cannot read row "${line.trim().replace(/\s+/g, ' ')}"`);
