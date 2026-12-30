@@ -10,8 +10,9 @@ fully self-contained (its own script, config, Dockerfile, README); the root
 | [`chicken-breast/`](chicken-breast/) 🐔 | Blinkit stock for frozen chicken breast at my dark store. **Paused** (`profiles: [paused]` in compose) | [README](chicken-breast/README.md) |
 | [`nimas/`](nimas/) 🏔️ | Seat availability for the NIMAS Basic Mountaineering Course (BMC-64) | [README](nimas/README.md) |
 | [`iism/`](iism/) 🎿 | IISM Gulmarg site for the snow-skiing course schedule + booking date (with exact-time booking reminders) | [README](iism/README.md) |
-| [`iism-booker/`](iism-booker/) 🎟️ | Every 15 s: seats in every allowed IISM batch (Gulmarg Basic, Kargil Basic, Snowboarding). Books the first open seat itself with headless Chromium + the autofill userscript, then pushes a screenshot. **Paused** (`profiles: [paused]` in compose) | [README](iism-booker/README.md) |
+| [`iism-booker/`](iism-booker/) 🎟️ | Every 15 s: seats in every allowed IISM batch (Basic and Intermediate at Gulmarg and Kargil, Gulmarg Snowboarding). Books the first open seat itself with headless Chromium + the autofill userscript, then pushes a screenshot. **Paused** (`profiles: [paused]` in compose) | [README](iism-booker/README.md) |
 | [`abvimas/`](abvimas/) ⛷️ | ABVIMAS Manali: snow-skiing booking notices (with exact-time booking reminders), the booking going live, and Basic Skiing seats | [README](abvimas/README.md) |
+| [`jim/`](jim/) 🎿 | JIM & WS Pahalgam: Basic / Intermediate Skiing registration opening, the 2027-28 batches (dates, fees, Available / Full) and announcements, plus an autofill script for the sign-up form | [README](jim/README.md) |
 | [`amul/`](amul/) 🥛 | Amul whey protein + protein lassi/buttermilk stock at pincode 700032 | [README](amul/README.md) |
 | [`amazon/`](amazon/) 📚 | Amazon.in stock for the Kobo Clara BW eReader (a product list, via Kobo's brand store page). **Paused** (`profiles: [paused]` in compose) | [README](amazon/README.md) |
 | [`uniqlo/`](uniqlo/) 👕 | Uniqlo India men's section: sales and price drops in stock in S/M/L (urgent), new products in stock in S/M/L, every price kept in SQLite | [README](uniqlo/README.md) |
@@ -133,8 +134,10 @@ To turn it on:
    the "site is behind Cloudflare bot checks" variant: Cloudflare 403s Node's `fetch` by its
    TLS fingerprint, so it calls the API through curl-impersonate (Chrome's fingerprint).
 2. Keep the conventions: fail **safe** on scrape/parse errors (log and leave state
-   unchanged, never a false alert) and a daily heartbeat push so silence means something is
-   broken. A wedged check needs no watchdog of its own: `run-loop.sh` kills it after
+   unchanged, never a false alert). A part that couldn't be read is "unknown", never "empty".
+   **Never push about zero:** no seats, out of stock, just sold out or taken down is only
+   logged. The healthchecks.io watchdog is the heartbeat, so a tracker needs no daily
+   "still nothing" push. A wedged check needs no watchdog of its own: `run-loop.sh` kills it after
    `CYCLE_TIMEOUT`.
 3. Add a service block for it in `docker-compose.yml`: `<<: *tracker`, build context = its
    directory, and `volumes:` with the `run-loop.sh` mount, its `config.json` read-only, and

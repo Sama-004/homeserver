@@ -70,6 +70,18 @@ services:
       <<: *tracker-env
       HC_SLUG: abvimas-notifier
 
+  jim-notifier:
+    <<: *tracker
+    build: ./jim
+    container_name: jim-notifier
+    volumes:
+      - ./run-loop.sh:/run-loop.sh:ro
+      - ./jim/config.json:/app/config.json:ro
+      - ./jim/data:/app/data
+    environment:
+      <<: *tracker-env
+      HC_SLUG: jim-notifier
+
   # Not a run-loop tracker: one long-lived process that checks every 15 s and keeps headless
   # Chromium for booking. data/ holds the user's autofill.user.js (copied by hand, never
   # committed); IISM_MOBILE comes from .env.

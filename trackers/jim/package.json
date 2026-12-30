@@ -1,0 +1,13 @@
+{
+  "name": "jim-notifier",
+  "version": "1.0.0",
+  "description": "Watches JIM & WS Pahalgam for Basic / Intermediate Skiing registration, batch dates and announcements, and pushes ntfy alerts.",
+  "type": "module",
+  "scripts": {
+    "check": "node tracker.mjs --once",
+    "dump": "node tracker.mjs --dump"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

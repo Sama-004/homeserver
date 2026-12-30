@@ -1,0 +1,31 @@
+{
+  "//site": "JIM & WS Pahalgam (jawaharinstitutepahalgam.com), server-rendered PHP. registerUrl = the sign-up form; its course dropdown lists only the courses taking registrations, so a course appearing there is the 'apply now' signal. pages = where announcements show: every new visible line is pushed once. The course programme PDF (batch dates, fees, Available / Full) is found by its season in the home page's menu.",
+  "site": {
+    "homeUrl": "https://www.jawaharinstitutepahalgam.com/",
+    "registerUrl": "https://www.jawaharinstitutepahalgam.com/registrations/register-new.php",
+    "loginUrl": "https://www.jawaharinstitutepahalgam.com/registrations/",
+    "pages": [
+      { "name": "home", "url": "https://www.jawaharinstitutepahalgam.com/" },
+      { "name": "skiing", "url": "https://www.jawaharinstitutepahalgam.com/sking.php" }
+    ],
+    "timeoutMs": 45000
+  },
+
+  "//watch_for": "season: the winter you want (2027-28 = courses in Jan-Mar 2028); other seasons' programmes are ignored. coursePattern: the courses you want, matched on the dropdown and on the programme's rows. Basic course completed? Delete both 'basic|' (JIM takes you for Intermediate only with an A grade in Basic).",
+  "season": "2027-28",
+  "coursePattern": "\\b(basic|intermediate)\\b.*\\bski|\\bski.*\\b(basic|intermediate)\\b",
+  "//ignorePattern": "New lines that are never news: the site's own placeholders and its bare counters (45160+).",
+  "ignorePattern": "^(latest (advertisement|notification)|news|for advertisement!?|[\\d,+ ]+)$",
+
+  "//notify": "Your ntfy topic is SECRET (it is the only password on free ntfy.sh) -> set NTFY_TOPIC in the .env file, NOT here. failureAlertHours: warn once when a part has failed this long.",
+  "notify": {
+    "server": "https://ntfy.sh",
+    "failureAlertHours": 12
+  },
+
+  "//watch": "intervalMinutes between checks (also the healthchecks.io timeout). jitterSeconds randomizes timing a little.",
+  "watch": {
+    "intervalMinutes": 30,
+    "jitterSeconds": 120
+  }
+}
